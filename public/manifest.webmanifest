@@ -1,0 +1,12 @@
+{
+  "name": "Card Comps",
+  "short_name": "Card Comps",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e9edf1",
+  "theme_color": "#16233b",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

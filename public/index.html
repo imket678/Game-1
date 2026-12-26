@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card Comps</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#16233b">
+<meta name="apple-mobile-web-app-title" content="Card Comps">
+</head>
+<body>
+<main>
+  <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+  <input id="library" type="file" accept="image/*" hidden>
+
+  <section id="home">
+    <h1>Card Comps</h1>
+    <p class="lede">Photograph a card to see what it has actually been selling for.</p>
+    <button id="snap" class="primary">Photograph a card</button>
+    <button id="pick" class="quiet">Choose a photo</button>
+    <form id="search">
+      <label for="q">Or type the card</label>
+      <div class="row"><input id="q" placeholder="Charizard 4/102" autocomplete="off" enterkeyhint="search" minlength="2" maxlength="200" required><button>Search</button></div>
+    </form>
+    <div id="setup" class="notice" hidden></div>
+    <div id="recent"></div>
+  </section>
+
+  <section id="busy" hidden aria-live="polite">
+    <img id="busy-img" alt="">
+    <p id="busy-text"></p>
+  </section>
+
+  <section id="result" hidden></section>
+</main>
+
+<dialog id="edit">
+  <form method="dialog">
+    <h2>Fix the search</h2>
+    <label>Search words <small>Every word must be in the seller's title</small><input name="search_query" required minlength="2" maxlength="200"></label>
+    <label>Card number <small>Drops sales with a different number</small><input name="number" maxlength="30"></label>
+    <label>Title must say <small>Separate with commas</small><input name="must_include" placeholder="1st edition, silver"></label>
+    <label>Skip titles that say <small>Separate with commas</small><input name="must_exclude" placeholder="japanese, reverse"></label>
+    <div class="row"><button value="cancel" formnovalidate class="quiet">Cancel</button><button value="ok" class="primary">Look up again</button></div>
+  </form>
+</dialog>
+
+<dialog id="lock">
+  <form method="dialog">
+    <h2>Passcode</h2>
+    <label>Enter the passcode you set for this app<input name="code" type="password" required autocomplete="current-password"></label>
+    <button value="ok" class="primary">Unlock</button>
+  </form>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
