@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card comps</title>
+<meta name="claude:search" content="A trading card price checker. Photograph a card and Claude names it, open its eBay sold listings, then add screenshots to get 30-day and 90-day average sold prices for every PSA grade and ungraded. Red and white, styled like a graded card holder. Also known as a card scanner, sold comps calculator or listing price helper.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151011);--ink:light-dark(#1b1214,#f8f1f1);--soft:light-dark(#6a5b5e,#bba9ac);--line:light-dark(#e2d8d9,#43363a);--panel:light-dark(#faf4f3,#211a1c);--red:light-dark(#c4192b,#b01a2b);--act:light-dark(#1b1214,#f8f1f1);--act-ink:light-dark(#fff,#151011);--note:light-dark(#ffeeb8,#45380f);--up:light-dark(#0a6b45,#6fd8a8);--down:light-dark(#b01425,#ff9aa4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,.big,.tag b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:27px;margin-bottom:6px}p{margin:0}
+.top{background:var(--red);color:#fff;padding:18px max(16px,calc(50vw - 520px)) 150px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wrap{max-width:1040px;margin:-130px auto 0;padding:0 16px 60px;display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.wrap{grid-template-columns:340px minmax(0,1fr);align-items:start}.right{padding-top:150px}}
+button,.btn{font:600 17px/1.2 Barlow,system-ui,sans-serif;color:inherit;min-height:48px;padding:10px 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.go{background:var(--act);color:var(--act-ink);border-color:var(--act)}
+.top button{background:none;color:#fff;border-color:#ffffff80}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,textarea{font:inherit;font-size:17px;color:inherit;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+label{display:block;font-weight:600;margin-bottom:12px}label small,.soft{font-weight:400;color:var(--soft);font-size:15px}label small{display:block}
+/* The card in its holder: the photo button is the picture. */
+.slab{background:light-dark(#f4f4f3,#2b2526);border:1.5px solid light-dark(#cfc7c7,#5b4c50);border-radius:16px;padding:12px;box-shadow:0 10px 30px #0003;width:100%;max-width:340px;margin:0 auto}
+.tag{background:#fff;color:#1b1214;border:4px solid #c4192b;border-radius:5px;padding:8px 10px;min-height:76px;display:flex;justify-content:space-between;gap:10px}
+.tag b{font-size:21px;display:block;overflow-wrap:anywhere}.tag span{font-size:14px;line-height:1.3;display:block;margin-top:3px}.tag strong{font:700 21px/1 "Barlow Condensed",sans-serif;text-align:right;flex:none}
+.window{margin-top:12px;width:100%;aspect-ratio:5/7;border-radius:8px;border:1.5px dashed light-dark(#a99b9d,#7d6b70);background:var(--bg);padding:0;overflow:hidden;flex-direction:column;gap:10px;position:relative}
+.window.full{border-style:solid;border-color:transparent}
+.window img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1b1214}
+.window svg{width:42%;height:auto}.window em{font-style:normal;font-weight:400;font-size:15px;color:var(--soft);padding:0 20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 auto}
+.right>section{margin-bottom:34px}
+.note{background:var(--note);border-radius:8px;padding:12px 14px;margin:12px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 3px 8px;margin:6px 0}
+.chips button{flex:none;min-height:44px;padding:6px 14px}
+.chips [aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.price{background:var(--red);color:#fff;border-radius:12px;padding:20px}
+.big{font-size:clamp(56px,15vw,84px);font-weight:700;margin:2px 0 6px}
+.price.none{background:var(--panel);color:var(--ink)}
+.cols{display:grid;grid-template-columns:.9fr 1.2fr 1.2fr;gap:8px;width:100%;padding:9px 10px;text-align:right;align-items:center}
+.cols>:first-child{text-align:left}.cols small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+button.cols{border:0;border-top:1px solid var(--line);border-radius:0;min-height:54px}
+button.cols[aria-pressed=true]{background:var(--panel)}
+.up{color:var(--up)}.down{color:var(--down)}
+.sale{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:7px 0;margin:0;font-weight:400}
+.sale input{width:22px;height:22px;min-height:0;flex:none;margin:11px;accent-color:#c4192b}.sale span{flex:1;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.sale span small{display:block}.off b{text-decoration:line-through;color:var(--soft)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
+.past{width:100%;justify-content:space-between;text-align:left;margin-bottom:8px}
+.busy::after{content:"";display:inline-block;width:1em;height:1em;margin-left:10px;border:2.5px solid;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-.15em}@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.busy::after{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Card comps</h1><button id="new">New card</button></header>
+<main class="wrap">
+  <div>
+    <div class="slab">
+      <div class="tag"><div><b id="name">Your card</b><span id="facts">Take a photo, or type it in</span></div><strong id="own"></strong></div>
+      <button class="window" id="window">
+        <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" aria-hidden="true"><path d="M8 24h24l9-14h38l9 14h24v58H8z"/><circle cx="60" cy="51" r="18"/></svg>
+        <span id="window-text">Photograph the card</span><em>Fill the frame and avoid glare</em>
+        <img id="photo" alt="Your card" hidden>
+      </button>
+    </div>
+    <input id="photo-file" type="file" accept="image/*" hidden aria-label="Card photo">
+    <p id="status" role="status" style="text-align:center;margin-top:14px"></p>
+  </div>
+
+  <div class="right">
+    <section>
+      <h2>Which card</h2>
+      <div id="unsure" class="note" hidden></div>
+      <form id="card">
+        <label for="query">Search words <small>What sellers put in the title. Fewer words find more sales.</small></label>
+        <input id="query" placeholder="Charizard 4/102" autocomplete="off" maxlength="200">
+        <details><summary>Leave out other versions</summary>
+          <label for="inc">Title must say <small>Separate with commas</small></label><input id="inc" placeholder="1st edition, silver" autocomplete="off">
+          <label for="exc" style="margin-top:12px">Skip titles that say <small>Separate with commas</small></label><input id="exc" placeholder="japanese, reverse" autocomplete="off">
+        </details>
+      </form>
+    </section>
+
+    <section>
+      <h2>Get the sold prices</h2>
+      <p class="soft">Open eBay, screenshot the results, then add the screenshots here. “PSA, all grades” fills several grades from one search.</p>
+      <div class="chips" id="find" role="group" aria-label="Grade to look up"></div>
+      <div class="row"><a class="btn go" id="l-sold" target="_blank" rel="noopener noreferrer">Open eBay sold listings</a><button id="shots">Add screenshots</button></div>
+      <input id="shot-files" type="file" accept="image/*" multiple hidden aria-label="Screenshots of sold listings">
+      <p id="shot-status" role="status" style="margin-top:10px"></p>
+      <details><summary>More places to look</summary>
+        <p class="soft" style="margin-bottom:8px">eBay Research is free for sellers. It works out the average itself and shows what was really paid on Best Offers.</p>
+        <div class="row"><a class="btn" id="l-research30" target="_blank" rel="noopener noreferrer">eBay Research, 30 days</a><a class="btn" id="l-research90" target="_blank" rel="noopener noreferrer">eBay Research, 90 days</a><a class="btn" id="l-goldin" target="_blank" rel="noopener noreferrer">Goldin</a><a class="btn" id="l-tcgplayer" target="_blank" rel="noopener noreferrer">TCGplayer</a></div>
+      </details>
+      <details><summary>Paste text or type a sale instead</summary>
+        <label for="paste">Paste an eBay sold page <small>On a computer: select all, copy, paste here. This doesn't use Claude.</small></label>
+        <textarea id="paste" rows="3"></textarea><button id="paste-go" style="margin:8px 0 18px">Add pasted sales</button>
+        <form id="manual" class="row" style="align-items:end">
+          <label for="m-grade" style="margin:0">Grade<input id="m-grade" placeholder="PSA 10 or Raw" required maxlength="12"></label>
+          <label for="m-price" style="margin:0">Sold for ($)<input id="m-price" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+          <label for="m-date" style="margin:0">Date sold<input id="m-date" type="date" required></label>
+          <button>Add sale</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="results"></section>
+    <section id="past"></section>
+  </div>
+</main>
+<script src="pricing.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

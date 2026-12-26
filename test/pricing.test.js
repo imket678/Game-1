@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseGrade, rejectReason, sameNumber, suggest, summarize } from "../public/pricing.js";
+import "../pricing.js";
+
+const { cleanRows, links, parseGrade, parsePasted, rejectReason, sameNumber, suggest, summarize } = globalThis.Comps;
 
 const now = Date.parse("2026-12-26T00:00:00Z");
 const sale = (id, price, daysAgo, extra = {}) => ({
@@ -53,4 +55,51 @@ test("drops wild prices unless the person ticks them back on", () => {
 test("orders PSA high to low, then raw, then other graders", () => {
   const list = [sale("a", 1, 1, { grade: "9" }), sale("b", 1, 1, { grader: null, grade: null }), sale("c", 1, 1, { grader: "BGS" }), sale("d", 1, 1)];
   assert.deepEqual(summarize(list, { now }).map((g) => g.key), ["PSA 10", "PSA 9", "Raw", "BGS 10"]);
+});
+
+test("screenshot rows are checked, and hidden Best Offer prices don't count", () => {
+  const rows = [
+    { title: "Charizard 4/102 PSA 9", price: "$1,250.00", date: "2026-12-20", currency: "USD" },
+    { title: "Charizard 4/102", price: 900, date: "2026-12-19", grader: "PSA", grade: "9", best_offer: true },
+    { title: "Charizard", price: 900, date: "2026-01-01" },
+    { title: "Charizard", price: 900, date: "2027-03-01" },
+    { title: "Charizard", price: 900, date: "2026-12-01", currency: "GBP" },
+    { title: "Charizard", price: "n/a", date: "2026-12-01" },
+    null,
+  ];
+  const { sales, dropped } = cleanRows(rows, now);
+  assert.equal(dropped, 5);
+  const [g] = summarize(sales, { now });
+  assert.equal(g.key, "PSA 9");
+  assert.equal(g.rows.length, 2);
+  assert.equal(g.d90.avg, 1250);
+  assert.equal(cleanRows("nonsense").sales.length, 0);
+});
+
+test("reads pasted eBay text", () => {
+  const text = `Results
+Sold  Dec 20, 2026
+New Listing1999 Pokemon Charizard 4/102 PSA 9Opens in a new window or tab
+Graded - PSA 9
+$1,250.00
+or Best Offer
+Sold  Dec 18, 2026
+Charizard 4/102 Holo PSA 8 Opens in a new window or tab
+$700.00
+Best offer accepted
++$5.00 delivery
+Sold  Dec 2, 2026
+Pick your Pokemon card list
+$1.00 to $50.00`;
+  const rows = parsePasted(text);
+  assert.deepEqual(rows.map((r) => [r.price, r.date, r.best_offer]), [["1,250.00", "2026-12-20", false], ["700.00", "2026-12-18", true]]);
+  assert.equal(rows[0].title, "1999 Pokemon Charizard 4/102 PSA 9");
+});
+
+test("eBay links ask for sold listings of the right grade", () => {
+  const card = { query: "Charizard 4/102", must_exclude: ["shadowless", "1st edition"] };
+  const q = (g) => new URL(links(card, g, now).sold).searchParams;
+  assert.equal(q("PSA 10").get("_nkw"), "Charizard 4/102 PSA 10 -shadowless");
+  assert.equal(q("Raw").get("_nkw"), "Charizard 4/102 -PSA -BGS -CGC -SGC -shadowless");
+  assert.equal(q("Raw").get("LH_Sold"), "1");
 });
