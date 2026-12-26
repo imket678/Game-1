@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildHours, holidayOn, holidayUncertain, hoursOn, statusAt, weekOf } from '../hours.js';
+import { toShop } from '../osm.js';
+
+const shop = (hours) => ({ hours, lat: 51.5, lon: -0.1, country: 'gb', state: 'England' });
+const at = (d, h = 12, m = 0) => new Date(2026, 5, d, h, m); // June 2026: the 1st is a Monday
+const times = (r) => r.spans.map((s) => [s.from.getHours(), s.to.getHours()]);
+
+test('hours change with the day', () => {
+  const s = shop('Mo-Sa 08:00-22:00; Su 11:00-17:00');
+  assert.deepEqual(times(hoursOn(s, at(6))), [[8, 22]]);
+  assert.deepEqual(times(hoursOn(s, at(7))), [[11, 17]]);
+  assert.equal(hoursOn(shop('Mo-Sa 08:00-22:00'), at(7)).kind, 'closed');
+});
+
+test('lunch breaks give two spans', () => {
+  assert.deepEqual(times(hoursOn(shop('Mo-Fr 09:00-13:00,14:00-18:00'), at(1))), [[9, 13], [14, 18]]);
+});
+
+test('late closing belongs to the day it opened', () => {
+  const s = shop('Fr 18:00-02:00');
+  assert.deepEqual(times(hoursOn(s, at(5))), [[18, 2]]);
+  assert.equal(hoursOn(s, at(6)).kind, 'closed');
+  assert.equal(statusAt(s, at(6, 1)).open, true);
+});
+
+test('24-hour shops, including ones that close on some days', () => {
+  assert.equal(hoursOn(shop('24/7'), at(3)).kind, 'allday');
+  const s = shop('Mo 06:00-24:00; Tu-Fr 00:00-24:00; Sa 00:00-22:00');
+  assert.deepEqual(times(hoursOn(s, at(1))), [[6, 0]]);
+  assert.equal(hoursOn(s, at(3)).kind, 'allday');
+  assert.deepEqual(times(hoursOn(s, at(6))), [[0, 22]]);
+});
+
+test('status reports the next change', () => {
+  const s = shop('Mo-Fr 09:00-17:00');
+  assert.deepEqual(statusAt(s, at(1, 10)), { open: true, change: at(1, 17) });
+  assert.deepEqual(statusAt(s, at(5, 18)), { open: false, change: at(8, 9) });
+});
+
+test('public holidays', () => {
+  const christmas = new Date(2026, 11, 25);
+  assert.equal(hoursOn(shop('Mo-Su 08:00-20:00; PH off'), christmas).kind, 'closed');
+  assert.equal(holidayUncertain(shop('Mo-Su 08:00-20:00'), christmas), true);
+  assert.equal(holidayUncertain(shop('Mo-Su 08:00-20:00; PH off'), christmas), false);
+  assert.equal(holidayOn(shop('24/7'), at(3)), null);
+  assert.equal(holidayOn({ custom: '24/7' }, christmas), null);
+});
+
+test('missing and broken data', () => {
+  assert.equal(hoursOn(shop(null), at(1)).kind, 'none');
+  assert.equal(hoursOn(shop('ring the bell!!'), at(1)).kind, 'unreadable');
+  assert.equal(statusAt(shop('ring the bell!!'), at(1)).open, null);
+});
+
+test('hours you enter win, and survive a round trip through the editor', () => {
+  const week = [[['09:00', '13:00'], ['14:00', '18:00']], [], [['00:00', '00:00']], [], [['18:00', '02:00']], [['10:00', '00:00']], []];
+  const s = { ...shop('24/7'), custom: buildHours(week) };
+  assert.equal(hoursOn(s, at(2)).kind, 'closed');
+  assert.equal(hoursOn(s, at(3)).kind, 'allday');
+  assert.deepEqual(weekOf(s, at(1)), week);
+  assert.equal(hoursOn({ custom: buildHours(week.map(() => [])) }, at(1)).kind, 'closed');
+});
+
+test('reads a search result and drops unsafe links', () => {
+  const s = toShop({
+    osm_type: 'way', osm_id: 12, name: 'Shop', display_name: 'Shop, X', lat: '1', lon: '2',
+    address: { road: 'High St', city: 'Town', country_code: 'gb' },
+    extratags: { opening_hours: '24/7', website: 'javascript:alert(1)' },
+  });
+  assert.deepEqual([s.id, s.address, s.hours, s.website], ['W12', 'High St, Town', '24/7', null]);
+});
