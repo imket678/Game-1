@@ -17,7 +17,8 @@ Needs Node.js 20.11 or newer; there is nothing to install.
     npm test
 
 To use it on a phone, host the folder on any static site with HTTPS (GitHub Pages works as is),
-open it, and choose "Add to Home Screen".
+open it, and choose "Add to Home Screen". On an iPhone, do that before saving shops: the Home Screen app
+keeps its own list, separate from Safari's.
 
 ## Good to know
 

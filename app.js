@@ -292,6 +292,13 @@ $('use-osm').addEventListener('click', () => {
   saveShops();
 });
 $('cancel').addEventListener('click', () => $('editor').close());
+$('add-another').addEventListener('click', () => {
+  $('query').value = '';
+  results = null;
+  render();
+  $('query').focus();
+  $('query').scrollIntoView({ block: 'center' });
+});
 $('add-manual').addEventListener('click', () => openEditor(null));
 $('refresh').addEventListener('click', () => update(true));
 
