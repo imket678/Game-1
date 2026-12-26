@@ -17,9 +17,8 @@ export function toShop(r) {
   const a = r.address ?? {};
   const tags = r.extratags ?? {};
   const street = [a.house_number, a.road].filter(Boolean).join(' ');
-  const town = a.city ?? a.town ?? a.village;
   // Big cities have many branches of a chain, so the suburb is what tells them apart.
-  const places = new Set([street, a.suburb, town, a.postcode].filter(Boolean));
+  const places = new Set([street, a.suburb, a.village, a.town, a.city, a.postcode].filter(Boolean));
   return {
     id: r.osm_type[0].toUpperCase() + r.osm_id,
     name: r.name || r.display_name.split(',')[0],
