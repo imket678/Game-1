@@ -66,8 +66,8 @@ test('hours you enter win, and survive a round trip through the editor', () => {
 test('reads a search result and drops unsafe links', () => {
   const s = toShop({
     osm_type: 'way', osm_id: 12, name: 'Shop', display_name: 'Shop, X', lat: '1', lon: '2',
-    address: { road: 'High St', city: 'Town', country_code: 'gb' },
+    address: { road: 'High St', suburb: 'Newtown', city: 'Town', country_code: 'gb' },
     extratags: { opening_hours: '24/7', website: 'javascript:alert(1)' },
   });
-  assert.deepEqual([s.id, s.address, s.hours, s.website], ['W12', 'High St, Town', '24/7', null]);
+  assert.deepEqual([s.id, s.address, s.hours, s.website], ['W12', 'High St, Newtown, Town', '24/7', null]);
 });

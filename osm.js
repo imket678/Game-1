@@ -17,11 +17,13 @@ export function toShop(r) {
   const a = r.address ?? {};
   const tags = r.extratags ?? {};
   const street = [a.house_number, a.road].filter(Boolean).join(' ');
-  const town = a.city ?? a.town ?? a.village ?? a.suburb;
+  const town = a.city ?? a.town ?? a.village;
+  // Big cities have many branches of a chain, so the suburb is what tells them apart.
+  const places = new Set([street, a.suburb, town, a.postcode].filter(Boolean));
   return {
     id: r.osm_type[0].toUpperCase() + r.osm_id,
     name: r.name || r.display_name.split(',')[0],
-    address: [street, town, a.postcode].filter(Boolean).join(', '),
+    address: [...places].join(', '),
     lat: Number(r.lat),
     lon: Number(r.lon),
     country: a.country_code,
