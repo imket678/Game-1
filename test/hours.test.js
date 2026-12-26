@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHours, holidayOn, holidayUncertain, hoursOn, statusAt, weekOf } from '../hours.js';
-import { toShop } from '../osm.js';
+import { fullName, searchShops, toShop } from '../osm.js';
 
 const shop = (hours) => ({ hours, lat: 51.5, lon: -0.1, country: 'gb', state: 'England' });
 const at = (d, h = 12, m = 0) => new Date(2026, 5, d, h, m); // June 2026: the 1st is a Monday
@@ -70,4 +70,17 @@ test('reads a search result and drops unsafe links', () => {
     extratags: { opening_hours: '24/7', website: 'javascript:alert(1)' },
   });
   assert.deepEqual([s.id, s.address, s.hours, s.website], ['W12', 'High St, Newtown, Town', '24/7', null]);
+});
+
+test('nicknames and split names still find the shop', async (t) => {
+  assert.equal(fullName('Woolies metro'), 'woolworths metro');
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const q = new URL(url).searchParams.get('q');
+    asked.push(q);
+    const hit = { osm_type: 'node', osm_id: 1, name: 'Kidstuff', display_name: 'Kidstuff', lat: '1', lon: '2' };
+    return Response.json(q.startsWith('Kidstuff') ? [hit] : []);
+  });
+  assert.equal((await searchShops('Kid stuff', 'Chatswood')).length, 1);
+  assert.deepEqual(asked, ['Kid stuff, Chatswood', 'Kidstuff, Chatswood']);
 });

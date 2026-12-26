@@ -1,7 +1,7 @@
 import {
   activeHours, buildHours, dateKey, formatTime, holidayOn, holidayUncertain, hoursOn, startOfDay, statusAt, weekOf,
 } from './hours.js';
-import { lookupShops, searchShops } from './osm.js';
+import { fullName, lookupShops, searchShops } from './osm.js';
 
 const $ = (id) => document.getElementById(id);
 const RETRY_MS = 10 * 60e3;
@@ -120,7 +120,7 @@ function render() {
   const now = new Date();
   $('date').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const words = $('query').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fullName($('query').value).trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = shops
     .filter((s) => words.every((w) => `${s.name} ${s.address}`.toLowerCase().includes(w)))
     .sort((a, b) => a.name.localeCompare(b.name));
