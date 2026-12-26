@@ -1,4 +1,5 @@
 // Turns an OpenStreetMap opening_hours string into "what are the hours on this day?"
+import { EXTRA_HOURS } from './extra-hours.js';
 import OpeningHours from './vendor/opening_hours.mjs';
 
 export const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
@@ -28,8 +29,11 @@ function parse(hours, shop) {
   return cache.get(key);
 }
 
-/** The hours to use: the user's own if they entered any, else OpenStreetMap's. */
-export const activeHours = (shop) => shop.custom || shop.hours || null;
+/** Built-in hours, if they are what this shop is showing. */
+export const extraFor = (shop) => (shop.custom || shop.hours ? null : EXTRA_HOURS[shop.id] ?? null);
+
+/** The hours to use: the user's own if they entered any, else OpenStreetMap's, else built-in ones. */
+export const activeHours = (shop) => shop.custom || shop.hours || extraFor(shop)?.hours || null;
 
 /** Name of the public holiday on that day, or null. */
 export function holidayOn(shop, day) {

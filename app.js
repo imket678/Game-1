@@ -1,5 +1,5 @@
 import {
-  activeHours, buildHours, dateKey, formatTime, holidayOn, holidayUncertain, hoursOn, startOfDay, statusAt, weekOf,
+  activeHours, buildHours, dateKey, extraFor, formatTime, holidayOn, holidayUncertain, hoursOn, startOfDay, statusAt, weekOf,
 } from './hours.js';
 import { fullName, lookupShops, searchShops } from './osm.js';
 
@@ -87,6 +87,11 @@ function card(shop, now, isSaved) {
     node.append(el('p', { className: 'warn' }, 'No longer on OpenStreetMap, so it may have closed or moved. These are the last known hours.'));
   }
 
+  const extra = extraFor(shop);
+  if (extra) {
+    node.append(el('p', { className: 'note' }, `From ${extra.source}, checked ${extra.checked}. These don’t update automatically.`));
+  }
+
   const actions = el('div', { className: 'actions' });
   if (today.kind !== 'none' && today.kind !== 'unreadable') {
     const isOpen = expanded.has(key);
@@ -111,7 +116,7 @@ function card(shop, now, isSaved) {
     node.append(weekTable(shop, now));
     const source = shop.custom ? 'Hours entered by you.'
       : shop.confirmed ? `From OpenStreetMap, confirmed ${shop.confirmed}.` : 'From OpenStreetMap.';
-    node.append(el('p', { className: 'note' }, source));
+    if (!extra) node.append(el('p', { className: 'note' }, source));
   }
   return node;
 }

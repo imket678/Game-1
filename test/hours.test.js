@@ -84,3 +84,11 @@ test('nicknames and split names still find the shop', async (t) => {
   assert.equal((await searchShops('Kid stuff', 'Chatswood')).length, 1);
   assert.deepEqual(asked, ['Kid stuff, Chatswood', 'Kidstuff, Chatswood']);
 });
+
+test('built-in hours fill gaps but never override', () => {
+  const kidstuff = { ...shop(null), id: 'N6569423589', lat: -33.8, lon: 151.2, country: 'au', state: 'New South Wales' };
+  const day = (d) => hoursOn(kidstuff, new Date(2026, 11, d)).spans.map((s) => [s.from.getHours(), s.from.getMinutes(), s.to.getHours()]);
+  assert.deepEqual([26, 27, 28, 29, 31].map(day), [[[9, 0, 18]], [[10, 0, 17]], [[10, 0, 17]], [[9, 30, 18]], [[9, 30, 20]]]);
+  assert.equal(hoursOn({ ...kidstuff, hours: '24/7' }, at(1)).kind, 'allday');
+  assert.equal(hoursOn({ ...kidstuff, custom: '24/7' }, at(1)).kind, 'allday');
+});

@@ -1,6 +1,6 @@
 // Lets the app open offline. Always prefers the network, so new versions show up straight away.
 const CACHE = 'shop-hours';
-const FILES = ['./', 'app.js', 'hours.js', 'osm.js', 'style.css', 'vendor/opening_hours.mjs', 'manifest.webmanifest', 'icons/icon.svg'];
+const FILES = ['./', 'app.js', 'hours.js', 'extra-hours.js', 'osm.js', 'style.css', 'vendor/opening_hours.mjs', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

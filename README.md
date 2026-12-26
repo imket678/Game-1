@@ -7,6 +7,7 @@ Shows today's opening hours for the shops you go to.
 - Hours are looked up again on the first opening of each day, and at midnight if the app is left open.
 - Public holidays are flagged when a shop's listing doesn't say what happens on them.
 - If a listing is missing or wrong, enter your own hours. They replace the online ones for that shop.
+- `extra-hours.js` holds hours for a few shops OpenStreetMap has none for. Update those by hand.
 - Offline, it shows the last hours it found.
 
 ## Run it
