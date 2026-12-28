@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../pricing.js";
 
-const { cleanEstimates, cleanRows, fromConnector, links, parseGrade, parsePasted, rejectReason, sameNumber, searches, suggest, summarize } = globalThis.Comps;
+const { cleanEstimates, cleanRows, links, parseGrade, parsePasted, rejectReason, sameNumber, suggest, summarize } = globalThis.Comps;
 
 const now = Date.parse("2026-12-26T00:00:00Z");
 const sale = (id, price, daysAgo, extra = {}) => ({
@@ -102,21 +102,6 @@ test("eBay links ask for sold listings of the right grade", () => {
   assert.equal(q("PSA 10").get("_nkw"), "Charizard 4/102 PSA 10 -shadowless");
   assert.equal(q("Raw").get("_nkw"), "Charizard 4/102 -PSA -BGS -CGC -SGC -shadowless");
   assert.equal(q("Raw").get("LH_Sold"), "1");
-});
-
-test("connector rows use the accepted offer when known, and don't count it when hidden", () => {
-  const items = [
-    { title: "Charizard 4/102 PSA 9", soldPrice: "1000.00", currency: "USD", soldDate: "2026-12-20", bestOfferAccepted: true, acceptedOfferPrice: "800.00", url: "https://www.ebay.com/itm/1" },
-    { title: "Charizard 4/102 PSA 9 mint", soldPrice: "1000.00", currency: "USD", soldDate: "2026-12-19T10:00:00Z", bestOfferAccepted: true, url: "javascript:alert(1)" },
-  ];
-  const { sales } = cleanRows(fromConnector({ items }), now);
-  assert.deepEqual(sales.map((s) => [s.price, s.hiddenOffer, s.url]), [[800, false, "https://www.ebay.com/itm/1"], [1000, true, null]]);
-  assert.deepEqual(fromConnector({ error: "x" }), []);
-});
-
-test("searches cover PSA, raw and another grader when the card has one", () => {
-  assert.deepEqual(searches({ query: "Luka 280", own: "Raw" }), ["Luka 280 PSA", "Luka 280 -PSA -BGS -CGC -SGC"]);
-  assert.equal(searches({ query: "Luka 280", own: "BGS 9.5" })[2], "Luka 280 BGS");
 });
 
 test("web estimates need a grade, price and link, and old ones are marked", () => {

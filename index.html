@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Card comps</title>
-<meta name="claude:search" content="A trading card price checker. Drop in or take a photo of a card and Claude names it, then one button shows 30-day and 90-day average eBay sold prices for every PSA grade and ungraded. Red and white, styled like a graded card holder. Also known as a card scanner, sold comps calculator or listing price helper.">
+<meta name="claude:search" content="A trading card price checker. Drop in or take a photo of a card and Claude names it, then screenshots of eBay sold listings become 30-day and 90-day average prices for every PSA grade and ungraded. Red and white, styled like a graded card holder. Also known as a card scanner, sold comps calculator or listing price helper.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -30,6 +30,8 @@ label{display:block;font-weight:600;margin-bottom:12px}label small,.soft{font-we
 .tag b{font-size:21px;display:block;overflow-wrap:anywhere}.tag span{font-size:14px;line-height:1.3;display:block;margin-top:3px}.tag strong{font:700 21px/1 "Barlow Condensed",sans-serif;text-align:right;flex:none}
 .window{margin-top:12px;width:100%;aspect-ratio:5/7;border-radius:8px;border:1.5px dashed light-dark(#a99b9d,#7d6b70);background:var(--bg);padding:0;overflow:hidden;flex-direction:column;gap:10px;position:relative}
 .over .window{border:3px solid var(--red);background:var(--note)}.over img{opacity:.35}
+.drop{width:100%;min-height:120px;flex-direction:column;gap:4px;border:2px dashed light-dark(#a99b9d,#7d6b70);font-size:19px}.drop em{font-style:normal;font-weight:400;font-size:15px;color:var(--soft)}.drop.over{border:2px solid var(--red);background:var(--note)}
+.step{font-weight:600;margin:16px 0 6px}
 .window.full{border-style:solid;border-color:transparent}
 .window img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1b1214}
 .window svg{width:42%;height:auto}.window em{font-style:normal;font-weight:400;font-size:15px;color:var(--soft);padding:0 20px}
@@ -88,26 +90,13 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
     </section>
 
     <section>
-      <button class="go" id="get" style="width:100%;min-height:58px;font-size:20px">Get sold prices</button>
-      <p id="get-status" role="status" style="margin-top:10px"></p>
-      <div id="setup" class="note" hidden>
-        <p><b>Connect CompSniper once to see real eBay averages here.</b> It's free for 100 lookups a month, and each card uses 2, so about 50 cards.</p>
-        <ol style="padding-left:22px;margin:8px 0">
-          <li>In Claude, open Customize, then Connectors, then Add custom connector.</li>
-          <li>Name it <b>CompSniper</b> and paste this address:<br><code id="address">https://mcp.compsniper.com/mcp</code> <button id="copy" style="min-height:44px;padding:4px 12px">Copy</button></li>
-          <li>Sign in with a free CompSniper account, then reload this page.</li>
-        </ol>
-      </div>
-    </section>
-
-    <section id="results"></section>
-    <section id="estimates"></section>
-
-    <section>
-     <details id="self"><summary>Check on eBay or add sales yourself</summary>
-      <p class="soft">Open eBay, screenshot the results, then add the screenshots here. “PSA, all grades” fills several grades from one search.</p>
+      <h2>Get sold prices</h2>
+      <p class="step">1. Open the sales on eBay and screenshot them</p>
+      <p class="soft">“PSA, all grades” fills every PSA grade from one search. Do “Raw” too for ungraded prices.</p>
       <div class="chips" id="find" role="group" aria-label="Grade to look up"></div>
-      <div class="row"><a class="btn" id="l-sold" target="_blank" rel="noopener noreferrer">Open eBay sold listings</a><button id="shots">Add screenshots</button></div>
+      <a class="btn go" id="l-sold" style="width:100%" target="_blank" rel="noopener noreferrer">Open eBay sold listings</a>
+      <p class="step">2. Add the screenshots</p>
+      <button class="drop" id="shots">Drop screenshots here<em>or tap to choose, or paste one</em></button>
       <input id="shot-files" type="file" accept="image/*" multiple hidden aria-label="Screenshots of sold listings">
       <p id="shot-status" role="status" style="margin-top:10px"></p>
       <details><summary>More places to look</summary>
@@ -124,7 +113,15 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
           <button>Add sale</button>
         </form>
       </details>
-     </details>
+    </section>
+
+    <section id="results"></section>
+    <section>
+      <h2>Rough prices from the web</h2>
+      <p class="soft">Claude's web search can be patchy or out of date. Use it for a quick idea, not to set a price.</p>
+      <button id="get" style="margin-top:10px">Search the web</button>
+      <p id="get-status" role="status" style="margin-top:10px"></p>
+      <div id="estimates"></div>
     </section>
 
     <section id="past"></section>

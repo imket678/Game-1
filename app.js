@@ -1,11 +1,11 @@
 {
-const { summarize, suggest, rejectReason, cleanRows, parsePasted, fromConnector, searches, cleanEstimates, links, gradeKey } = globalThis.Comps;
+const { summarize, suggest, rejectReason, cleanRows, parsePasted, cleanEstimates, links, gradeKey } = globalThis.Comps;
 const $ = (id) => document.getElementById(id);
 const STORE = "card-comps-v1";
 const PSA = ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1"].map((g) => `PSA ${g}`);
 const FIND = [["PSA", "PSA, all grades"], ["Raw", "Raw"], ...PSA.map((g) => [g, g])];
 
-const blank = () => ({ id: Date.now(), name: "", facts: "", query: "", number: null, must_include: [], must_exclude: [], own: null, unsure: null, thumb: null, sales: [], estimates: null, partial: null, overrides: {}, picked: null, find: "PSA" });
+const blank = () => ({ id: Date.now(), name: "", facts: "", query: "", number: null, must_include: [], must_exclude: [], own: null, unsure: null, thumb: null, sales: [], estimates: null, overrides: {}, picked: null, find: "PSA" });
 let cards = [];
 try { cards = JSON.parse(localStorage.getItem(STORE)) ?? []; } catch {}
 if (!Array.isArray(cards)) cards = [];
@@ -151,81 +151,33 @@ async function readPhoto(file) {
     fill(); save();
   } catch (e) { status("status", problem(e)); }
   finally { working = false; $("window").disabled = false; }
-  // Lookups are limited, so a doubtful match waits for the person to check it first.
-  if (sure) await getPrices();
+  // A doubtful match waits for the person to check it first.
+  if (sure) getEstimates();
 }
 
-// ---------- sold prices ----------
-const SERVER = "CompSniper";
-const mcpReady = (async () => (await globalThis.claude?.use("mcp")) ?? null)().catch(() => null);
-const UNCONNECTED = new Set(["server_not_connected", "needs_reauth", "server_not_found", "selection_required", "not_granted", "capability_disabled", "capability_removed", "held_export"]);
-const isoDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// ---------- web estimates ----------
+// Runs beside everything else, so screenshots can be added while it searches.
+let searching = null;
+const drawSearching = () => { if (searching === card) status("get-status", "Searching the web", true); $("get").disabled = searching === card; };
 
-async function fromEbay(target) {
-  const mcp = await mcpReady;
-  if (!mcp) throw { code: "server_not_connected" };
-  const rows = [], partial = [];
-  let left = null, failed = null;
-  const list = searches(target);
-  for (let i = 0; i < list.length; i++) {
-    status("get-status", `Getting eBay sales, ${i + 1} of ${list.length}`, true);
-    let p;
-    try {
-      p = (await mcp.callTool(SERVER, "search_sold_comps",
-        { keyword: list[i], count: 240, sortOrder: "endedRecently", soldAfter: isoDay(Date.now() - 90 * 864e5), exactMatch: true, relevance: false, outputMode: "compact" },
-        { cache: { staleTime: 6 * 36e5, gcTime: 6 * 36e5 } })).payload;
-    } catch (e) { if (!rows.length) throw e; failed = e; break; }
-    if (!Array.isArray(p?.items)) throw { code: "upstream_error" };
-    const got = fromConnector(p);
-    rows.push(...got);
-    // Newest first, so a full page means older sales are missing.
-    if (got.length >= 240 || p.truncated) partial.push(`${i === 0 ? "PSA" : i === 1 ? "Ungraded" : "Your grader's"} sales go back only to ${day(got.at(-1).date + "T12:00")}`);
-    if (Number.isFinite(p.usage?.remaining)) left = p.usage.remaining;
-  }
-  return { rows, partial, left, failed };
-}
-
-function connectorProblem(e) {
-  const r = e?.result?.structuredContent;
-  if (r?.code === "quota_exceeded") return `This month's free CompSniper lookups are used up${r.resetAt ? ` until ${day(r.resetAt)}` : ""}.`;
-  if (["not_in_manifest", "blocked_by_policy", "approval_required"].includes(e?.code)) return "This page wasn't allowed to use CompSniper. Reload to be asked again.";
-  return "CompSniper didn't answer, so there are no eBay averages this time.";
-}
-
-async function getPrices() {
-  if (working) return;
+async function getEstimates() {
+  if (searching === card) return;
   if (!card.query.trim()) return status("get-status", "Add a photo or type the card first.");
-  working = true; $("get").disabled = true; $("setup").hidden = true;
-  const target = card;
-  let why = null;
+  const target = card, query = card.query;
+  searching = target; drawSearching();
+  let text;
   try {
-    const { rows, partial, left, failed } = await fromEbay(target);
-    const { sales } = cleanRows(rows);
-    const seen = new Set();
-    // Fresh results replace the last automatic ones; anything added by hand stays.
-    target.sales = [...sales.map((s) => ({ ...s, auto: true })), ...target.sales.filter((s) => !s.auto)].filter((s) => !seen.has(s.id) && seen.add(s.id));
-    target.partial = partial.length ? `This card sells a lot. ${partial.join(". ")}, so averages cover that shorter time.` : null;
-    target.estimates = null;
-    target.picked = target.own ?? (summarize(kept()).some((g) => g.key === "PSA 10") ? "PSA 10" : summarize(kept())[0]?.key ?? null);
-    status("get-status", [sales.length ? `Found ${nSales(sales.length)} on eBay in the last 90 days.` : "No eBay sales in the last 90 days. Try fewer search words.",
-      failed && "Some searches didn't finish.", left !== null && `${left} free lookups left this month.`].filter(Boolean).join(" "));
-  } catch (e) {
-    if (UNCONNECTED.has(e?.code)) { $("setup").hidden = false; why = ""; } else why = connectorProblem(e);
-    await fromWeb(target, why);
-  }
-  working = false; $("get").disabled = false;
-  save(); draw();
-}
-
-async function fromWeb(target, why) {
-  const c = await claudeReady;
-  if (!c?.web) return status("get-status", why || "Prices can be looked up only when this page is open inside Claude.");
-  status("get-status", `${why ? `${why} ` : ""}Searching the web for estimates`, true);
-  try {
+    const c = await claudeReady;
+    if (!c?.web) throw new Error("Web prices only work when this page is open inside Claude.");
     const rows = cleanEstimates(await c.sample.json(webPrompt(target), { webSearch: true }));
-    target.estimates = { at: Date.now(), rows };
-    status("get-status", [why, rows.length ? "Found some estimates on the web." : "No trustworthy prices found on the web either."].filter(Boolean).join(" "));
-  } catch (e) { status("get-status", [why, problem(e)].filter(Boolean).join(" ")); }
+    if (target.query === query) {
+      target.estimates = { at: Date.now(), rows };
+      text = rows.length ? "" : "No trustworthy prices found on the web.";
+    } else text = "The card changed while searching. Search again.";
+  } catch (e) { text = problem(e); }
+  if (searching === target) searching = null;
+  if (card === target) status("get-status", text);
+  save(); draw();
 }
 
 async function readShots(files) {
@@ -273,7 +225,7 @@ function fill() {
   $("query").value = card.query;
   $("inc").value = card.must_include.join(", ");
   $("exc").value = card.must_exclude.join(", ");
-  status("status", ""); status("shot-status", ""); status("get-status", ""); $("setup").hidden = true;
+  status("status", ""); status("shot-status", ""); status("get-status", "");
   draw();
 }
 
@@ -298,7 +250,7 @@ function draw() {
   const bar = $("find").scrollLeft;
   $("find").replaceChildren(...FIND.map(([k, t]) => el("button", { type: "button", "aria-pressed": String(k === card.find), onclick: () => { card.find = k; save(); draw(); } }, t)));
   $("find").scrollLeft = bar;
-  drawLinks(); drawResults(); drawEstimates(); drawPast();
+  drawLinks(); drawResults(); drawEstimates(); drawSearching(); drawPast();
 }
 
 function drawResults() {
@@ -313,7 +265,6 @@ function drawResults() {
   const cell = (d, extra) => el("span", {}, d ? [usd(d.avg), el("small", {}, nSales(d.count), extra)] : "–");
   $("results").replaceChildren(...[
     priceBox(group),
-    card.partial && el("p", { className: "note" }, card.partial),
     el("h2", { style: "margin-top:28px" }, "Average by grade"),
     el("div", { className: "cols soft" }, el("span", {}, "Grade"), el("span", {}, "30 days"), el("span", {}, "90 days")),
     ...keys.map((k) => {
@@ -326,7 +277,7 @@ function drawResults() {
     group && el("p", { className: "soft" }, "Untick any that aren't your card."),
     ...(group?.rows ?? []).map((s) => el("label", { className: `sale${s.counted ? "" : " off"}` },
       el("input", { type: "checkbox", checked: s.counted, onchange: (e) => { card.overrides[s.id] = e.target.checked; save(); draw(); } }),
-      el("span", {}, s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", style: "color:inherit" }, s.title) : s.title, el("small", {}, [s.source, day(s.date), s.hiddenOffer && "Best Offer, real price hidden", s.outlier && "unusual price"].filter(Boolean).join(" · "))),
+      el("span", {}, s.title, el("small", {}, [s.source, day(s.date), s.hiddenOffer && "Best Offer, real price hidden", s.outlier && "unusual price"].filter(Boolean).join(" · "))),
       el("b", {}, usd(s.price)))),
     skipped.length && el("details", {}, el("summary", {}, `${skipped.length} skipped as a different version`),
       skipped.map((s) => el("div", { className: "sale" }, el("span", {}, s.title, el("small", {}, rejectReason(s, card))), el("b", {}, usd(s.price))))),
@@ -337,7 +288,7 @@ function drawResults() {
 function priceBox(group) {
   const s = suggest(group);
   const label = card.picked === "Raw" ? "ungraded" : card.picked;
-  if (!s) return el("div", { className: "price none" }, el("h2", {}, `No ${label} sales in the last 90 days`), el("p", {}, "Pick another grade below, or use fewer search words."));
+  if (!s) return el("div", { className: "price none" }, el("h2", {}, `No ${label} sales added yet`), el("p", {}, `Look up ${card.picked} on eBay above, or pick a grade below.`));
   return el("div", { className: "price" },
     el("p", {}, card.own === card.picked ? `Your card is ${label}. List it around` : `List ${label} around`),
     el("p", { className: "big" }, usd(s.price)),
@@ -347,8 +298,7 @@ function priceBox(group) {
 function drawEstimates() {
   const e = card.estimates;
   $("estimates").replaceChildren(...(e?.rows.length ? [
-    el("h2", {}, "Estimates from the web"),
-    el("p", { className: "soft" }, `Not eBay averages. Claude found these on ${day(e.at)}. Open the source and check the date before you price from them.`),
+    el("p", { className: "soft", style: "margin-bottom:8px" }, `Found ${day(e.at)}. Open the source to check it.`),
     ...e.rows.map((r) => el("div", { className: "sale", style: "padding:10px 0" },
       el("b", { style: "width:74px;flex:none" }, r.grade),
       el("span", {}, el("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", style: "color:inherit" }, r.source),
@@ -374,24 +324,25 @@ pick("window", "photo-file", (f) => readPhoto(f[0]));
 pick("shots", "shot-files", readShots);
 // Dropping outside the slot must not make the browser leave the page.
 for (const t of ["dragover", "drop"]) document.addEventListener(t, (e) => e.preventDefault());
-let inside = 0;
-const over = (on) => $("slab").classList.toggle("over", on);
-$("slab").addEventListener("dragenter", () => { inside++; over(true); });
-$("slab").addEventListener("dragleave", () => { if (--inside <= 0) { inside = 0; over(false); } });
-$("slab").addEventListener("drop", (e) => {
-  inside = 0; over(false);
-  const file = e.dataTransfer?.files[0];
-  if (file) readPhoto(file);
-  else status("status", "That site didn't hand over the picture. Save it first, then drop the file here.");
+function dropZone(id, run) {
+  const zone = $(id);
+  let inside = 0;
+  const over = (on) => zone.classList.toggle("over", on);
+  zone.addEventListener("dragenter", () => { inside++; over(true); });
+  zone.addEventListener("dragleave", () => { if (--inside <= 0) { inside = 0; over(false); } });
+  zone.addEventListener("drop", (e) => { inside = 0; over(false); run([...(e.dataTransfer?.files ?? [])]); });
+}
+const NO_FILE = "That site didn't hand over the picture. Save it first, then drop the file here.";
+dropZone("slab", (f) => (f.length ? readPhoto(f[0]) : status("status", NO_FILE)));
+dropZone("shots", (f) => (f.length ? readShots(f) : status("shot-status", NO_FILE)));
+document.addEventListener("paste", (e) => {
+  const f = [...(e.clipboardData?.files ?? [])].filter((x) => x.type.startsWith("image/"));
+  if (f.length) { e.preventDefault(); readShots(f); }
 });
-$("get").onclick = getPrices;
-$("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText($("address").textContent); $("copy").textContent = "Copied"; }
-  catch { getSelection().selectAllChildren($("address")); }
-};
+$("get").onclick = getEstimates;
 $("new").onclick = () => { if (working) return; save(); card = blank(); fill(); scrollTo(0, 0); };
-$("card").onsubmit = (e) => { e.preventDefault(); getPrices(); };
-$("query").oninput = () => { card.query = $("query").value; card.name = ""; card.facts = ""; card.number = null; save(); draw(); };
+$("card").onsubmit = (e) => { e.preventDefault(); };
+$("query").oninput = () => { card.query = $("query").value; card.name = ""; card.facts = ""; card.number = null; card.estimates = null; save(); draw(); };
 $("inc").oninput = () => { card.must_include = list($("inc").value); save(); draw(); };
 $("exc").oninput = () => { card.must_exclude = list($("exc").value); save(); draw(); };
 $("paste-go").onclick = () => { add(parsePasted($("paste").value)); $("paste").value = ""; };

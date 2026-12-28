@@ -166,7 +166,6 @@ function cleanRows(rows, now = Date.now()) {
       // eBay's public page strikes out the asking price and hides what the buyer paid.
       hiddenOffer: r.best_offer === true,
       source: String(r.source || "eBay").slice(0, 30),
-      url: /^https:\/\//.test(String(r.url ?? "")) ? String(r.url) : null,
     });
   }
   return { sales, dropped };
@@ -190,29 +189,6 @@ function parsePasted(text) {
     });
   }
   return rows;
-}
-
-/** Rows from the CompSniper connector's search_sold_comps, in the shape cleanRows takes. */
-function fromConnector(payload) {
-  const items = Array.isArray(payload?.items) ? payload.items : [];
-  return items.map((i) => {
-    const paid = Number(i?.acceptedOfferPrice) > 0 ? i.acceptedOfferPrice : null;
-    return {
-      title: i?.title, price: paid ?? i?.soldPrice, currency: i?.currency,
-      date: String(i?.soldDate ?? "").slice(0, 10),
-      best_offer: i?.bestOfferAccepted === true && !paid,
-      source: "eBay", url: i?.url,
-    };
-  });
-}
-
-/** Searches that cover every PSA grade, raw, and the card's own grader if it's another one. */
-function searches(card) {
-  const q = card.query.trim();
-  const own = card.own?.split(" ")[0];
-  const list = [`${q} PSA`, `${q} ${GRADERS.slice(0, 4).map((g) => `-${g}`).join(" ")}`];
-  if (own && own !== "PSA" && GRADERS.includes(own)) list.push(`${q} ${own}`);
-  return list;
 }
 
 /** Tidy prices Claude found by web search. These are never mixed into the averages. */
@@ -246,5 +222,5 @@ function links(card, grade, now = Date.now()) {
   };
 }
 
-globalThis.Comps = { parseGrade, sameNumber, rejectReason, gradeKey, median, summarize, suggest, cleanRows, parsePasted, fromConnector, searches, cleanEstimates, links };
+globalThis.Comps = { parseGrade, sameNumber, rejectReason, gradeKey, median, summarize, suggest, cleanRows, parsePasted, cleanEstimates, links };
 }
