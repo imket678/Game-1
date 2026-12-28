@@ -166,6 +166,7 @@ function cleanRows(rows, now = Date.now()) {
       // eBay's public page strikes out the asking price and hides what the buyer paid.
       hiddenOffer: r.best_offer === true,
       source: String(r.source || "eBay").slice(0, 30),
+      url: /^https:\/\//.test(String(r.url ?? "")) ? String(r.url) : null,
     });
   }
   return { sales, dropped };
@@ -191,6 +192,41 @@ function parsePasted(text) {
   return rows;
 }
 
+/** Rows from the CompSniper connector's search_sold_comps, in the shape cleanRows takes. */
+function fromConnector(payload) {
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  return items.map((i) => {
+    const paid = Number(i?.acceptedOfferPrice) > 0 ? i.acceptedOfferPrice : null;
+    return {
+      title: i?.title, price: paid ?? i?.soldPrice, currency: i?.currency,
+      date: String(i?.soldDate ?? "").slice(0, 10),
+      best_offer: i?.bestOfferAccepted === true && !paid,
+      source: "eBay", url: i?.url,
+    };
+  });
+}
+
+/** Searches that cover every PSA grade, raw, and the card's own grader if it's another one. */
+function searches(card) {
+  const q = card.query.trim();
+  const own = card.own?.split(" ")[0];
+  const list = [`${q} PSA`, `${q} ${GRADERS.slice(0, 4).map((g) => `-${g}`).join(" ")}`];
+  if (own && own !== "PSA" && GRADERS.includes(own)) list.push(`${q} ${own}`);
+  return list;
+}
+
+/** Tidy prices Claude found by web search. These are never mixed into the averages. */
+function cleanEstimates(rows, now = Date.now()) {
+  return (Array.isArray(rows) ? rows : []).flatMap((r) => {
+    const g = /^(raw|ungraded)$/i.test(String(r?.grade ?? "")) ? "Raw" : /^([a-z]+) (10|[1-9](?:\.5)?)$/i.exec(String(r?.grade ?? "").trim())?.[0].toUpperCase();
+    const price = Number(String(r?.price ?? "").replace(/[$,\s]/g, ""));
+    if (!g || !(price > 0) || !/^https:\/\//.test(String(r?.url ?? ""))) return [];
+    const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(r.date ?? ""));
+    const date = d ? toISO(+d[1], d[2] - 1, +d[3]) : null;
+    return [{ grade: g, price, date, old: !date || now - Date.parse(date) > 90.5 * DAY, kind: r.kind === "sale" ? "sale" : "guide", source: String(r.source ?? "").slice(0, 40) || new URL(r.url).hostname, url: String(r.url) }];
+  }).sort((a, b) => { const x = gradeOrder(a.grade), y = gradeOrder(b.grade); return x[0] - y[0] || x[1] - y[1]; });
+}
+
 /** Links to the pages worth checking, already filtered to the card and grade. */
 function links(card, grade, now = Date.now()) {
   const e = encodeURIComponent;
@@ -210,5 +246,5 @@ function links(card, grade, now = Date.now()) {
   };
 }
 
-globalThis.Comps = { parseGrade, sameNumber, rejectReason, gradeKey, median, summarize, suggest, cleanRows, parsePasted, links };
+globalThis.Comps = { parseGrade, sameNumber, rejectReason, gradeKey, median, summarize, suggest, cleanRows, parsePasted, fromConnector, searches, cleanEstimates, links };
 }

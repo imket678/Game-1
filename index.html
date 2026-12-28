@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Card comps</title>
-<meta name="claude:search" content="A trading card price checker. Photograph a card and Claude names it, open its eBay sold listings, then add screenshots to get 30-day and 90-day average sold prices for every PSA grade and ungraded. Red and white, styled like a graded card holder. Also known as a card scanner, sold comps calculator or listing price helper.">
+<meta name="claude:search" content="A trading card price checker. Drop in or take a photo of a card and Claude names it, then one button shows 30-day and 90-day average eBay sold prices for every PSA grade and ungraded. Red and white, styled like a graded card holder. Also known as a card scanner, sold comps calculator or listing price helper.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap">
 <style>
@@ -29,6 +29,7 @@ label{display:block;font-weight:600;margin-bottom:12px}label small,.soft{font-we
 .tag{background:#fff;color:#1b1214;border:4px solid #c4192b;border-radius:5px;padding:8px 10px;min-height:76px;display:flex;justify-content:space-between;gap:10px}
 .tag b{font-size:21px;display:block;overflow-wrap:anywhere}.tag span{font-size:14px;line-height:1.3;display:block;margin-top:3px}.tag strong{font:700 21px/1 "Barlow Condensed",sans-serif;text-align:right;flex:none}
 .window{margin-top:12px;width:100%;aspect-ratio:5/7;border-radius:8px;border:1.5px dashed light-dark(#a99b9d,#7d6b70);background:var(--bg);padding:0;overflow:hidden;flex-direction:column;gap:10px;position:relative}
+.over .window{border:3px solid var(--red);background:var(--note)}.over img{opacity:.35}
 .window.full{border-style:solid;border-color:transparent}
 .window img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#1b1214}
 .window svg{width:42%;height:auto}.window em{font-style:normal;font-weight:400;font-size:15px;color:var(--soft);padding:0 20px}
@@ -59,11 +60,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
 <header class="top"><h1>Card comps</h1><button id="new">New card</button></header>
 <main class="wrap">
   <div>
-    <div class="slab">
+    <div class="slab" id="slab">
       <div class="tag"><div><b id="name">Your card</b><span id="facts">Take a photo, or type it in</span></div><strong id="own"></strong></div>
       <button class="window" id="window">
         <svg viewBox="0 0 120 90" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" aria-hidden="true"><path d="M8 24h24l9-14h38l9 14h24v58H8z"/><circle cx="60" cy="51" r="18"/></svg>
-        <span id="window-text">Photograph the card</span><em>Fill the frame and avoid glare</em>
+        <span>Drop a photo here</span><em>or tap to take or choose one</em>
         <img id="photo" alt="Your card" hidden>
       </button>
     </div>
@@ -76,6 +77,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
       <h2>Which card</h2>
       <div id="unsure" class="note" hidden></div>
       <form id="card">
+        <button hidden></button>
         <label for="query">Search words <small>What sellers put in the title. Fewer words find more sales.</small></label>
         <input id="query" placeholder="Charizard 4/102" autocomplete="off" maxlength="200">
         <details><summary>Leave out other versions</summary>
@@ -86,10 +88,26 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
     </section>
 
     <section>
-      <h2>Get the sold prices</h2>
+      <button class="go" id="get" style="width:100%;min-height:58px;font-size:20px">Get sold prices</button>
+      <p id="get-status" role="status" style="margin-top:10px"></p>
+      <div id="setup" class="note" hidden>
+        <p><b>Connect CompSniper once to see real eBay averages here.</b> It's free for 100 lookups a month, and each card uses 2, so about 50 cards.</p>
+        <ol style="padding-left:22px;margin:8px 0">
+          <li>In Claude, open Customize, then Connectors, then Add custom connector.</li>
+          <li>Name it <b>CompSniper</b> and paste this address:<br><code id="address">https://mcp.compsniper.com/mcp</code> <button id="copy" style="min-height:44px;padding:4px 12px">Copy</button></li>
+          <li>Sign in with a free CompSniper account, then reload this page.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="results"></section>
+    <section id="estimates"></section>
+
+    <section>
+     <details id="self"><summary>Check on eBay or add sales yourself</summary>
       <p class="soft">Open eBay, screenshot the results, then add the screenshots here. “PSA, all grades” fills several grades from one search.</p>
       <div class="chips" id="find" role="group" aria-label="Grade to look up"></div>
-      <div class="row"><a class="btn go" id="l-sold" target="_blank" rel="noopener noreferrer">Open eBay sold listings</a><button id="shots">Add screenshots</button></div>
+      <div class="row"><a class="btn" id="l-sold" target="_blank" rel="noopener noreferrer">Open eBay sold listings</a><button id="shots">Add screenshots</button></div>
       <input id="shot-files" type="file" accept="image/*" multiple hidden aria-label="Screenshots of sold listings">
       <p id="shot-status" role="status" style="margin-top:10px"></p>
       <details><summary>More places to look</summary>
@@ -106,9 +124,9 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:10px 0}
           <button>Add sale</button>
         </form>
       </details>
+     </details>
     </section>
 
-    <section id="results"></section>
     <section id="past"></section>
   </div>
 </main>
