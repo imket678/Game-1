@@ -1,5 +1,5 @@
 import {
-  activeHours, buildHours, dateKey, extraFor, formatTime, holidayOn, holidayUncertain, hoursOn, startOfDay, statusAt, weekOf,
+  activeHours, buildHours, dateKey, extraFor, formatTime, hoursOn, isStale, specialDay, startOfDay, statusAt, weekOf,
 } from './hours.js';
 import { fullName, lookupShops, searchShops } from './osm.js';
 
@@ -36,7 +36,7 @@ function hoursText({ kind, spans }) {
   if (kind === 'unreadable') return 'Hours unclear';
   if (kind === 'closed') return 'Closed';
   if (kind === 'allday') return 'Open 24 hours';
-  return spans.map((s) => `${formatTime(s.from)} – ${formatTime(s.to)}${s.uncertain ? ' (uncertain)' : ''}`).join(', ');
+  return spans.map((s) => `${formatTime(s.from)} – ${formatTime(s.to)}`.replace(/\s/g, '\u00a0') + (s.uncertain ? ' (uncertain)' : '')).join(', ');
 }
 
 function changeText(change, now) {
@@ -49,33 +49,49 @@ function changeText(change, now) {
 function badge(shop, now) {
   const { open, change } = statusAt(shop, now);
   if (open === null) return null;
+  // Never claim "open now" on a day when the usual hours may not apply.
+  if (specialDay(shop, now)) return null;
   const when = change && (open ? `closes ${changeText(change, now)}` : `opens ${changeText(change, now)}`);
   return el('p', { className: `status ${open ? 'open' : 'shut'}` },
-    el('strong', {}, open ? 'Open now' : 'Closed now'), when ? ` · ${when}` : '');
+    el('strong', {}, open ? 'Usually open now' : 'Usually closed now'), when ? ` · ${when}` : '');
 }
 
 function weekTable(shop, now) {
   const rows = Array.from({ length: 7 }, (_, i) => {
     const day = startOfDay(now, i);
-    const holiday = holidayOn(shop, day);
+    const special = specialDay(shop, day);
     return el('tr', {},
-      el('th', { scope: 'row' }, i ? dayName(day) : 'Today', holiday ? el('small', {}, holiday) : null),
+      el('th', { scope: 'row' }, i ? dayName(day) : 'Today', special ? el('small', {}, `${special}: may differ`) : null),
       el('td', {}, hoursText(hoursOn(shop, day))));
   });
   return el('table', {}, el('tbody', {}, ...rows));
 }
 
+const mapsLink = (shop) => 'https://www.google.com/maps/search/?' +
+  new URLSearchParams({ api: '1', query: [shop.name, shop.address].filter(Boolean).join(', ') });
+
+function sourceText(shop, now) {
+  if (shop.custom) return 'Usual hours, entered by you.';
+  const extra = extraFor(shop);
+  if (extra) return `Usual hours from ${extra.source}, checked ${extra.checked}. These don’t update automatically.`;
+  if (!shop.confirmed) return 'Usual hours from OpenStreetMap. No record of when they were last confirmed.';
+  return `Usual hours from OpenStreetMap, last confirmed ${shop.confirmed}${isStale(shop, now) ? ', so they may be out of date' : ''}.`;
+}
+
 function card(shop, now, isSaved) {
   const key = `${isSaved}:${shop.id}`;
   const today = hoursOn(shop, now);
+  const known = today.kind !== 'none' && today.kind !== 'unreadable';
+  const special = known ? specialDay(shop, now) : null;
   const node = el('li', { className: 'card' },
     el('h3', {}, shop.name),
     shop.address ? el('p', { className: 'address' }, shop.address) : null,
-    el('p', { className: `today ${today.kind}` }, hoursText(today)),
+    known ? el('p', { className: 'label' }, special ? `Usual ${dayName(now)} hours, may be wrong today` : `Usual ${dayName(now)} hours`) : null,
+    el('p', { className: `today ${today.kind}${special ? ' doubtful' : ''}` }, hoursText(today)),
     badge(shop, now));
 
-  if (holidayUncertain(shop, now)) {
-    node.append(el('p', { className: 'warn' }, `${holidayOn(shop, now)}: a public holiday, so hours may differ.`));
+  if (special) {
+    node.append(el('p', { className: 'warn' }, `${special}: shops often change their hours, and this app can’t see those changes. Check before you go.`));
   }
   if (today.kind === 'none') {
     node.append(el('p', { className: 'note' }, isSaved
@@ -87,13 +103,12 @@ function card(shop, now, isSaved) {
     node.append(el('p', { className: 'warn' }, 'No longer on OpenStreetMap, so it may have closed or moved. These are the last known hours.'));
   }
 
-  const extra = extraFor(shop);
-  if (extra) {
-    node.append(el('p', { className: 'note' }, `From ${extra.source}, checked ${extra.checked}. These don’t update automatically.`));
-  }
+  if (known) node.append(el('p', { className: 'note' }, sourceText(shop, now)));
 
-  const actions = el('div', { className: 'actions' });
-  if (today.kind !== 'none' && today.kind !== 'unreadable') {
+  const actions = el('div', { className: 'actions' }, el('a', {
+    href: mapsLink(shop), target: '_blank', rel: 'noopener noreferrer', className: `check${special ? ' primary' : ''}`,
+  }, 'Check today on Google Maps'));
+  if (known) {
     const isOpen = expanded.has(key);
     actions.append(el('button', {
       type: 'button', 'aria-expanded': String(isOpen),
@@ -114,9 +129,6 @@ function card(shop, now, isSaved) {
 
   if (expanded.has(key)) {
     node.append(weekTable(shop, now));
-    const source = shop.custom ? 'Hours entered by you.'
-      : shop.confirmed ? `From OpenStreetMap, confirmed ${shop.confirmed}.` : 'From OpenStreetMap.';
-    if (!extra) node.append(el('p', { className: 'note' }, source));
   }
   return node;
 }
@@ -139,7 +151,7 @@ function render() {
   $('results').replaceChildren(...(results ?? []).map((s) => card(s, now, false)));
 
   $('updated').textContent = updating ? 'Checking for new hours…'
-    : checkedAt ? `Hours last checked ${changeTextPast(new Date(checkedAt), now)}.` : '';
+    : checkedAt ? `Listings last checked ${changeTextPast(new Date(checkedAt), now)}.` : '';
   $('refresh').hidden = !shops.some((s) => !s.manual);
   $('refresh').disabled = updating;
 }

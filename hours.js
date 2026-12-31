@@ -79,9 +79,30 @@ export function statusAt(shop, now) {
   return { open: oh.getState(now), change: oh.getNextChange(now) ?? null };
 }
 
-/** True if a public holiday falls on that day and the hours say nothing about holidays. */
-export const holidayUncertain = (shop, day) =>
-  Boolean(activeHours(shop)) && !/\bPH\b/.test(activeHours(shop)) && holidayOn(shop, day) !== null;
+/**
+ * Why the usual weekly hours can't be trusted on that day, or null.
+ * Listings describe a normal week. They almost never include one-off changes such as
+ * closing early on New Year's Eve, so days on or next to a public holiday are suspect.
+ */
+export function specialDay(shop, day) {
+  if (!activeHours(shop)) return null;
+  const holiday = holidayOn(shop, day);
+  if (holiday) return /\bPH\b/.test(activeHours(shop)) ? null : holiday;
+  const monthDay = dateKey(day).slice(5);
+  if (monthDay === '12-24') return 'Christmas Eve';
+  if (monthDay === '12-31') return 'New Year’s Eve';
+  if (monthDay >= '12-24' || monthDay <= '01-02') return 'Christmas and New Year period';
+  const next = holidayOn(shop, startOfDay(day, 1));
+  if (next) return `Day before ${next}`;
+  const previous = holidayOn(shop, startOfDay(day, -1));
+  return previous ? `Day after ${previous}` : null;
+}
+
+/** True if the listing has no confirmation date, or was last confirmed over a year ago. */
+export function isStale(shop, now) {
+  const confirmed = new Date(shop.confirmed ?? NaN);
+  return !(now - confirmed < 366 * 24 * HOUR);
+}
 
 /** [[["09:00","17:00"]], [], ...] for Mo..Su -> opening_hours string */
 export function buildHours(week) {

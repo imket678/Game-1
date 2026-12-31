@@ -3,9 +3,10 @@
 Shows today's opening hours for the shops you go to.
 
 - Search for a shop and town, then save the ones you use. Typing filters your saved shops.
-- Each shop shows today's hours, whether it is open now, and the next 7 days.
+- Each shop shows its usual hours for today, whether it is usually open now, and the next 7 days.
+- **These are usual weekly hours.** The data has no one-off changes, such as early closing on New Year's Eve.
 - Hours are looked up again on the first opening of each day, and at midnight if the app is left open.
-- Public holidays are flagged when a shop's listing doesn't say what happens on them.
+- Public holidays, the days either side, and 24 December to 2 January are flagged as unreliable, with a link to check on Google Maps.
 - If a listing is missing or wrong, enter your own hours. They replace the online ones for that shop.
 - `extra-hours.js` holds hours for a few shops OpenStreetMap has none for. Update those by hand.
 - Offline, it shows the last hours it found.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHours, holidayOn, holidayUncertain, hoursOn, statusAt, weekOf } from '../hours.js';
+import { buildHours, holidayOn, hoursOn, isStale, specialDay, statusAt, weekOf } from '../hours.js';
 import { fullName, searchShops, toShop } from '../osm.js';
 
 const shop = (hours) => ({ hours, lat: 51.5, lon: -0.1, country: 'gb', state: 'England' });
@@ -42,8 +42,8 @@ test('status reports the next change', () => {
 test('public holidays', () => {
   const christmas = new Date(2026, 11, 25);
   assert.equal(hoursOn(shop('Mo-Su 08:00-20:00; PH off'), christmas).kind, 'closed');
-  assert.equal(holidayUncertain(shop('Mo-Su 08:00-20:00'), christmas), true);
-  assert.equal(holidayUncertain(shop('Mo-Su 08:00-20:00; PH off'), christmas), false);
+  assert.equal(specialDay(shop('Mo-Su 08:00-20:00'), christmas), holidayOn(shop('24/7'), christmas));
+  assert.equal(specialDay(shop('Mo-Su 08:00-20:00; PH off'), christmas), null);
   assert.equal(holidayOn(shop('24/7'), at(3)), null);
   assert.equal(holidayOn({ custom: '24/7' }, christmas), null);
 });
@@ -88,7 +88,25 @@ test('nicknames and split names still find the shop', async (t) => {
 test('built-in hours fill gaps but never override', () => {
   const kidstuff = { ...shop(null), id: 'N6569423589', lat: -33.8, lon: 151.2, country: 'au', state: 'New South Wales' };
   const day = (d) => hoursOn(kidstuff, new Date(2026, 11, d)).spans.map((s) => [s.from.getHours(), s.from.getMinutes(), s.to.getHours()]);
-  assert.deepEqual([26, 27, 28, 29, 31].map(day), [[[9, 0, 18]], [[10, 0, 17]], [[10, 0, 17]], [[9, 30, 18]], [[9, 30, 20]]]);
+  assert.deepEqual([26, 27, 28, 29, 31].map(day), [[[9, 0, 18]], [[10, 0, 17]], [[10, 0, 17]], [[9, 30, 18]], [[9, 30, 18]]]);
   assert.equal(hoursOn({ ...kidstuff, hours: '24/7' }, at(1)).kind, 'allday');
   assert.equal(hoursOn({ ...kidstuff, custom: '24/7' }, at(1)).kind, 'allday');
+});
+
+test('days when usual hours cannot be trusted', () => {
+  // The case that caught this out: Target Chatswood's listing says 9pm, but it shut at 6pm on New Year's Eve.
+  const target = { hours: 'Mo-We,Fr 09:00-20:00; Th 09:00-21:00; Sa-Su 09:00-19:00', lat: -33.8, lon: 151.2, country: 'au', state: 'New South Wales' };
+  assert.equal(specialDay(target, new Date(2026, 11, 31, 15)), 'New Year’s Eve');
+  assert.ok(specialDay({ ...target, hours: 'Mo-Su 09:00-17:00; PH off' }, new Date(2026, 11, 31)));
+  assert.ok(specialDay(target, new Date(2027, 0, 1)));
+  assert.match(specialDay(target, new Date(2027, 0, 25)), /^Day before /); // Australia Day is the 26th
+  assert.match(specialDay(target, new Date(2027, 0, 27)), /^Day after /);
+  assert.equal(specialDay(target, new Date(2027, 1, 10)), null);
+});
+
+test('old or undated listings count as stale', () => {
+  const now = new Date(2026, 11, 31);
+  assert.equal(isStale({ confirmed: '2023-05-05' }, now), true);
+  assert.equal(isStale({ confirmed: null }, now), true);
+  assert.equal(isStale({ confirmed: '2026-10-31' }, now), false);
 });

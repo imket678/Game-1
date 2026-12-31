@@ -71,3 +71,8 @@ legend + * { clear: both; }
 .span input { flex: 1; min-width: 0; padding: 0 .3rem; }
 .span input::-webkit-calendar-picker-indicator { margin-left: 0; }
 .span button { flex: none; padding: 0 .75rem; }
+.label { margin-top: .5rem; font-size: .9rem; color: var(--muted); }
+.label + .today { margin-top: 0; }
+.today.doubtful { color: var(--muted); font-size: 1.25rem; }
+a.check { border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .9rem; text-decoration: none; }
+a.check.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
